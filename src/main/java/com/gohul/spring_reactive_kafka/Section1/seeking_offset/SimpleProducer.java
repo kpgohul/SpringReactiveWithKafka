@@ -1,0 +1,57 @@
+package com.gohul.spring_reactive_kafka.Section1.seeking_offset;
+
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.header.internals.RecordHeaders;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import reactor.core.publisher.Flux;
+import reactor.kafka.sender.KafkaSender;
+import reactor.kafka.sender.SenderOptions;
+import reactor.kafka.sender.SenderRecord;
+
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+
+public class SimpleProducer {
+
+    private static final Logger log = LoggerFactory.getLogger(SimpleProducer.class);
+
+    public static void main(String[] args) {
+
+        var producerConfig = Map.<String, Object>of(
+                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, "localhost:9092",
+                ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
+                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class
+        );
+
+        var option = SenderOptions.<String, String>create(producerConfig);
+//                .maxInFlight(1_000); // will create the back-pressure queue with the size of 1000!
+
+        var flux = Flux.range(1, 10).map(SimpleProducer::createSenderRecord);
+
+
+        var sender = KafkaSender.create(option);
+        long start = System.currentTimeMillis();
+        sender.send(flux)
+                .doOnNext(res -> log.info("Correlation-id: {}", res.correlationMetadata()))
+                .doOnComplete(() -> {
+                    log.info("Total Time Taken: {}", System.currentTimeMillis() - start);
+                    sender.close();
+                })
+                .subscribe();
+
+    }
+
+    private static SenderRecord<String, String, String> createSenderRecord(Integer i){
+        RecordHeaders header = new RecordHeaders();
+        header.add("Client-id", String.valueOf(new Random().nextInt(100, 1000)).getBytes());
+        header.add("Trace-id", UUID.randomUUID().toString().getBytes());
+
+        var pr = new ProducerRecord<>("order-event", null, i.toString(), "Order-"+i, header);
+        return SenderRecord.create(pr, pr.key());
+
+    }
+}

@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: spring-reactive-kafka
+
+  kafka:
+    bootstrap-servers:
+      - localhost:9092
+
+    consumer:
+      group-id: demo-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+#        spring.json.value.default.type: "com.gohul.spring_reactive_kafka.Section5.kafka_with_spring.direct_dto.Product"
+        spring.json.trusted.packages: "*"
+        group.instance.id: "1"
+
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: true
